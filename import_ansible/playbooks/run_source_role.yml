@@ -1,0 +1,8 @@
+---
+- name: Run source role phase
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Execute source role
+      ansible.builtin.include_role:
+        name: "{{ source_role_name }}"

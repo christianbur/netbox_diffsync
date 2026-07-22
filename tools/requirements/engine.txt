@@ -1,0 +1,3 @@
+diffsync>=2.0.0
+./vendor/pynetbox-v7.8.0.zip
+PyYAML>=6.0.0

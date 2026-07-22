@@ -1,0 +1,13 @@
+---
+- name: Prefix normalisieren
+  ansible.builtin.set_fact:
+    _pfx: "{{ prefix_row | string | trim }}"
+
+- name: Prefix-Record emitten
+  ansible.builtin.set_fact:
+    _seen_prefixes: "{{ _seen_prefixes + [_pfx] }}"
+    records: "{{ records + [ {'kind': 'Prefix', 'key': _pfx, 'attributes': {'prefix': _pfx, 'description': _desc_prefix ~ ': ' ~ _tag_name, 'status': _default_status}} ] }}"
+  when:
+    - _pfx | length > 0
+    - _pfx not in _seen_prefixes
+    - _max_prefixes <= 0 or (records | length) < _max_prefixes

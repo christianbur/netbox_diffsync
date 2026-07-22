@@ -1,0 +1,68 @@
+enabled: true
+tag: hosts-csv-ansible
+source_name: Hosts CSV Ansible Example Source
+runtime: ansible
+type: csv
+provides:
+  - Site
+  - Role
+  - Manufacturer
+  - DeviceType
+  - Tenant
+  - Device
+  - Interface
+  - IPAddress
+fields_by_kind:
+  Site:
+    - name
+  Role:
+    - name
+  Manufacturer:
+    - name
+  DeviceType:
+    - model
+    - manufacturer
+  Tenant:
+    - name
+  Device:
+    - name
+    - fqdn
+    - tenant
+    - site
+    - role
+    - device_type
+    - status
+  Interface:
+    - device
+    - name
+    - type
+    - enabled
+  IPAddress:
+    - address
+    - dns_name
+    - tenant
+    - interface
+required_by_kind:
+  Device:
+    - name
+  Interface:
+    - device
+    - name
+    - type
+    - enabled
+  IPAddress:
+    - address
+ignore_unmatched_destination: true
+options:
+  hosts_file: files/hosts.csv
+  interfaces_file: files/interfaces.csv
+  ip_bindings_file: files/interface_ips.csv
+  default_tenant: "default-tenant"
+  default_interface_name: "eth0"
+  default_site: "default-site"
+  default_role: "default-role"
+  default_device_type: "default-device-type"
+  default_manufacturer: "default-manufacturer"
+  default_device_status: "active"
+  default_interface_type: "other"
+  default_interface_enabled: true

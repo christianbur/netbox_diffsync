@@ -1,0 +1,39 @@
+---
+- name: NetBox DiffSync Engine
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    sync_engine_project_root: "{{ playbook_dir }}/../.."
+    sync_engine_effective_global_config: >-
+      {{
+        (sync_engine_global_config | default(sync_engine_project_root ~ '/configs/config.yml'))
+        if ((sync_engine_global_config | default('') | string).startswith('/'))
+        else (sync_engine_project_root ~ '/' ~ (sync_engine_global_config | default('configs/config.yml')))
+      }}
+    sync_engine_loaded_global_config: "{{ lookup('ansible.builtin.file', sync_engine_effective_global_config) | from_yaml }}"
+    sync_engine_configured_python_interpreter: >-
+      {{
+        sync_engine_loaded_global_config.ansible.python_interpreter
+        if (
+          sync_engine_loaded_global_config is mapping
+          and sync_engine_loaded_global_config.ansible is mapping
+          and (sync_engine_loaded_global_config.ansible.python_interpreter | default('') | string | length > 0)
+        )
+        else ''
+      }}
+    ansible_python_interpreter: >-
+      {{
+        ansible_playbook_python
+        if (
+          sync_engine_configured_python_interpreter in ['', 'ansible_playbook_python']
+        )
+        else sync_engine_configured_python_interpreter
+      }}
+
+  collections:
+    - community.general
+
+  tasks:
+    - name: Quellen nach NetBox synchronisieren
+      ansible.builtin.import_tasks: ../tasks/sync_sources.yml

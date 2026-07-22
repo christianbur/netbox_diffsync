@@ -1,0 +1,51 @@
+- name: DiffSync Engine Status pruefen
+  ansible.builtin.async_status:
+    jid: "{{ sync_engine_async_job.ansible_job_id }}"
+  register: sync_engine_async_status
+  changed_when: false
+
+- name: DiffSync Engine Tail-Hinweis anzeigen
+  ansible.builtin.debug:
+    msg:
+      - "Mehr Infos live: tail -n 80 -f /tmp/netbox_sync/runs/*/logs/engine.log"
+      - "Resultatdatei: {{ sync_engine_result_file | default('n/a') }}"
+
+- name: DiffSync Engine Hinweis und Logtail lesen
+  ansible.builtin.shell: |
+    latest="$(ls -1dt /tmp/netbox_sync/runs/* 2>/dev/null | head -n1)"
+    echo "latest_run=${latest:-none}"
+    if [[ -n "$latest" && -f "$latest/logs/engine.log" ]]; then
+      echo "Tail-Hinweis: tail -n 80 -f $latest/logs/engine.log"
+      echo "--- engine.log (last 20) ---"
+      tail -n 20 "$latest/logs/engine.log"
+    else
+      echo "Tail-Hinweis: tail -n 80 -f /tmp/netbox_sync/runs/*/logs/engine.log"
+      echo "waiting for engine.log"
+    fi
+  args:
+    executable: /bin/bash
+  register: sync_engine_poll_output
+  changed_when: false
+  failed_when: false
+
+- name: DiffSync Engine Fortschritt anzeigen
+  ansible.builtin.debug:
+    msg: "{{ sync_engine_poll_output.stdout | default('') }}"
+
+- name: DiffSync Engine Poll warten
+  ansible.builtin.wait_for:
+    timeout: 60
+  when: not (sync_engine_async_status.finished | default(false) | bool)
+
+- name: DiffSync Engine naechsten Poll-Zaehler berechnen
+  ansible.builtin.set_fact:
+    sync_engine_next_poll_attempt: "{{ (sync_engine_poll_attempt | default(0) | int) + 1 }}"
+  when: not (sync_engine_async_status.finished | default(false) | bool)
+
+- name: DiffSync Engine weiter pollen
+  ansible.builtin.include_tasks: sync_engine_poll.yml
+  vars:
+    sync_engine_poll_attempt: "{{ sync_engine_next_poll_attempt }}"
+  when:
+    - not (sync_engine_async_status.finished | default(false) | bool)
+    - (sync_engine_poll_attempt | default(0) | int) < 1800

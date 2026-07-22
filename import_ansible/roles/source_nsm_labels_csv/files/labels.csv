@@ -1,0 +1,12 @@
+name,status,label_type,description,color,comments
+nsm_labels_nsm,active,environment,Requested label,2196f3,Created by netbox_sync CSV
+demo-lbl-01,active,environment,Demo label 01,9e9e9e,Created by netbox_sync CSV
+demo-lbl-02,active,environment,Demo label 02,607d8b,Created by netbox_sync CSV
+demo-lbl-03,active,environment,Demo label 03,795548,Created by netbox_sync CSV
+demo-lbl-04,active,environment,Demo label 04,3f51b5,Created by netbox_sync CSV
+demo-lbl-05,active,environment,Demo label 05,009688,Created by netbox_sync CSV
+demo-lbl-06,active,environment,Demo label 06,4caf50,Created by netbox_sync CSV
+demo-lbl-07,active,environment,Demo label 07,8bc34a,Created by netbox_sync CSV
+demo-lbl-08,active,environment,Demo label 08,ffc107,Created by netbox_sync CSV
+demo-lbl-09,active,environment,Demo label 09,ff9800,Created by netbox_sync CSV
+demo-lbl-10,active,environment,Demo label 10,f44336,Created by netbox_sync CSV

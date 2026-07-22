@@ -1,0 +1,8 @@
+---
+- name: Emit Record {{ emit_kind }}::{{ emit_key }}
+  ansible.builtin.set_fact:
+    seen_markers: "{{ seen_markers + [emit_kind ~ '::' ~ emit_key] }}"
+    records: "{{ records + [ {'kind': emit_kind, 'key': emit_key, 'attributes': emit_attrs} ] }}"
+  when:
+    - (emit_key | string | trim | length) > 0
+    - (emit_kind ~ '::' ~ emit_key) not in seen_markers

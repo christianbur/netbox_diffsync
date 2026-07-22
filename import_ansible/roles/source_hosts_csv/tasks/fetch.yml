@@ -1,0 +1,27 @@
+- name: Hosts CSV laden
+  community.general.read_csv:
+    path: "{{ source_dir }}/{{ source_options.hosts_file | default('files/hosts.csv') }}"
+  register: hosts_csv
+
+- name: Interfaces CSV laden
+  community.general.read_csv:
+    path: "{{ source_dir }}/{{ source_options.interfaces_file | default('files/interfaces.csv') }}"
+  register: interfaces_csv
+
+- name: Interface-IP CSV laden
+  community.general.read_csv:
+    path: "{{ source_dir }}/{{ source_options.ip_bindings_file | default('files/interface_ips.csv') }}"
+  register: ip_bindings_csv
+
+- name: Raw JSON schreiben
+  ansible.builtin.copy:
+    dest: "{{ raw_file }}"
+    content: |
+      {{
+        {
+          "hosts": hosts_csv.list | default([]),
+          "interfaces": interfaces_csv.list | default([]),
+          "ip_bindings": ip_bindings_csv.list | default([])
+        } | to_nice_json
+      }}
+  changed_when: false

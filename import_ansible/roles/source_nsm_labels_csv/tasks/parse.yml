@@ -1,0 +1,43 @@
+- name: Raw JSON laden
+  ansible.builtin.slurp:
+    src: "{{ raw_file }}"
+  register: raw_blob
+
+- name: Rohdaten und Defaults normalisieren
+  ansible.builtin.set_fact:
+    _raw_data: "{{ (raw_blob.content | b64decode | from_json) if (raw_blob.content | default('') | length > 0) else {} }}"
+    _default_status: "{{ (source_options.default_status | default('active') | string | trim) or 'active' }}"
+    _default_label_type: "{{ (source_options.default_label_type | default('environment') | string | trim) or 'environment' }}"
+    records: []
+    _seen_names: []
+
+- name: Labels zu Canonical Records umsetzen
+  ansible.builtin.set_fact:
+    _seen_names: "{{ _seen_names + [_name] }}"
+    records: "{{ records + [ {'kind': 'CustomObject::NsmLabel', 'key': _name, 'attributes': _attrs} ] }}"
+  vars:
+    _name: "{{ (item.name | default('') | string | trim) }}"
+    _status: "{{ (item.status | default(_default_status) | string | trim) or _default_status }}"
+    _label_type: "{{ (item.label_type | default(_default_label_type) | string | trim) or _default_label_type }}"
+    _attrs: >-
+      {{
+        {
+          'name': _name,
+          'status': _status,
+          'label_type': _label_type
+        }
+        | combine({'description': (item.description | string)} if (item.description is defined and (item.description | string | trim | length > 0)) else {})
+        | combine({'color': (item.color | string)} if (item.color is defined and (item.color | string | trim | length > 0)) else {})
+        | combine({'comments': (item.comments | string)} if (item.comments is defined and (item.comments | string | trim | length > 0)) else {})
+      }}
+  loop: "{{ _raw_data.labels | default([]) }}"
+  when:
+    - item is mapping
+    - _name | length > 0
+    - _name not in _seen_names
+
+- name: Parsed JSON schreiben
+  ansible.builtin.copy:
+    dest: "{{ parsed_file }}"
+    content: "{{ records | to_nice_json }}"
+  changed_when: false

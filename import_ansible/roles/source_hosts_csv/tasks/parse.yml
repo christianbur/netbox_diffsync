@@ -1,0 +1,54 @@
+- name: Raw JSON laden
+  ansible.builtin.slurp:
+    src: "{{ raw_file }}"
+  register: raw_blob
+
+- name: Rohdaten normalisieren
+  ansible.builtin.set_fact:
+    _raw_data: "{{ (raw_blob.content | b64decode | from_json) if (raw_blob.content | default('') | length > 0) else {} }}"
+    default_tenant: "{{ (source_options.default_tenant | default('default-tenant') | string | trim) or 'default-tenant' }}"
+    default_interface_name: "{{ (source_options.default_interface_name | default('eth0') | string | trim) or 'eth0' }}"
+    default_site: "{{ (source_options.default_site | default('default-site') | string | trim) or 'default-site' }}"
+    default_role: "{{ (source_options.default_role | default('default-role') | string | trim) or 'default-role' }}"
+    default_device_type: "{{ (source_options.default_device_type | default('default-device-type') | string | trim) or 'default-device-type' }}"
+    default_manufacturer: "{{ (source_options.default_manufacturer | default('default-manufacturer') | string | trim) or 'default-manufacturer' }}"
+    default_device_status: "{{ (source_options.default_device_status | default('active') | string | trim) or 'active' }}"
+    default_interface_type: "{{ (source_options.default_interface_type | default('other') | string | trim) or 'other' }}"
+    default_interface_enabled: "{{ source_options.default_interface_enabled | default(true) | bool }}"
+
+- name: Parser-Zwischenspeicher initialisieren
+  ansible.builtin.set_fact:
+    records: []
+    seen_markers: []
+    host_by_fqdn: {}
+    interface_map: {}
+    _hosts_rows: "{{ _raw_data.hosts | default([]) }}"
+    _interfaces_rows: "{{ _raw_data.interfaces | default([]) }}"
+    _ip_rows: "{{ _raw_data.ip_bindings | default([]) }}"
+
+- name: Hosts verarbeiten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/process_host.yml"
+  loop: "{{ _hosts_rows }}"
+  loop_control:
+    loop_var: host_row
+  when: host_row is mapping
+
+- name: Interfaces verarbeiten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/process_interface.yml"
+  loop: "{{ _interfaces_rows }}"
+  loop_control:
+    loop_var: interface_row
+  when: interface_row is mapping
+
+- name: IP-Bindings verarbeiten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/process_ip_binding.yml"
+  loop: "{{ _ip_rows }}"
+  loop_control:
+    loop_var: ip_row
+  when: ip_row is mapping
+
+- name: Parsed JSON schreiben
+  ansible.builtin.copy:
+    dest: "{{ parsed_file }}"
+    content: "{{ records | to_nice_json }}"
+  changed_when: false

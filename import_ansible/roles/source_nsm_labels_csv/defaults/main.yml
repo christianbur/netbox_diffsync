@@ -1,0 +1,27 @@
+enabled: true
+tag: nsm-labels-csv
+source_name: NSM Labels CSV Source
+runtime: ansible
+type: csv
+provides:
+  - "CustomObject::NsmLabel"
+managed_fields_default:
+  - name
+  - status
+  - label_type
+  - description
+  - color
+  - comments
+required_fields_default:
+  - name
+optional_fields_default:
+  - status
+  - label_type
+  - description
+  - color
+  - comments
+ignore_unmatched_destination: true
+options:
+  labels_file: files/labels.csv
+  default_status: active
+  default_label_type: environment

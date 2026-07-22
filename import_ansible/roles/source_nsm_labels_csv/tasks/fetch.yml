@@ -1,0 +1,10 @@
+- name: Labels CSV laden
+  community.general.read_csv:
+    path: "{{ source_dir }}/{{ source_options.labels_file | default('files/labels.csv') }}"
+  register: labels_csv
+
+- name: Raw JSON schreiben
+  ansible.builtin.copy:
+    dest: "{{ raw_file }}"
+    content: "{{ {'labels': labels_csv.list | default([])} | to_nice_json }}"
+  changed_when: false

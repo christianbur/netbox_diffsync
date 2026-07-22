@@ -1,0 +1,92 @@
+---
+- name: Host-Felder normalisieren
+  ansible.builtin.set_fact:
+    _host_name: "{{ (host_row.name | default('') | string | trim) }}"
+    _host_fqdn: "{{ (host_row.fqdn | default('') | string | trim) }}"
+    _host_tenant: "{{ (host_row.tenant | default(default_tenant) | string | trim) or default_tenant }}"
+    _host_site: "{{ (host_row.site | default(default_site) | string | trim) or default_site }}"
+    _host_role: "{{ (host_row.role | default(default_role) | string | trim) or default_role }}"
+    _host_device_type: "{{ (host_row.device_type | default(default_device_type) | string | trim) or default_device_type }}"
+    _host_manufacturer: "{{ (host_row.manufacturer | default(default_manufacturer) | string | trim) or default_manufacturer }}"
+    _host_status: "{{ (host_row.status | default(default_device_status) | string | trim) or default_device_status }}"
+
+- name: Host in Mapping speichern
+  ansible.builtin.set_fact:
+    host_by_fqdn: "{{ host_by_fqdn | combine({_host_fqdn: {'name': _host_name, 'fqdn': _host_fqdn, 'tenant': _host_tenant, 'site': _host_site, 'role': _host_role, 'device_type': _host_device_type, 'manufacturer': _host_manufacturer, 'status': _host_status}}) }}"
+  when:
+    - _host_name | length > 0
+    - _host_fqdn | length > 0
+
+- name: Site emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: Site
+    emit_key: "{{ _host_site }}"
+    emit_attrs:
+      name: "{{ _host_site }}"
+  when:
+    - _host_name | length > 0
+    - _host_fqdn | length > 0
+
+- name: Role emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: Role
+    emit_key: "{{ _host_role }}"
+    emit_attrs:
+      name: "{{ _host_role }}"
+  when:
+    - _host_name | length > 0
+    - _host_fqdn | length > 0
+
+- name: Manufacturer emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: Manufacturer
+    emit_key: "{{ _host_manufacturer }}"
+    emit_attrs:
+      name: "{{ _host_manufacturer }}"
+  when:
+    - _host_name | length > 0
+    - _host_fqdn | length > 0
+
+- name: DeviceType emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: DeviceType
+    emit_key: "{{ _host_device_type }}"
+    emit_attrs:
+      model: "{{ _host_device_type }}"
+      manufacturer: "{{ _host_manufacturer }}"
+  when:
+    - _host_name | length > 0
+    - _host_fqdn | length > 0
+
+- name: Tenant emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: Tenant
+    emit_key: "{{ _host_tenant }}"
+    emit_attrs:
+      name: "{{ _host_tenant }}"
+  when:
+    - _host_name | length > 0
+    - _host_fqdn | length > 0
+
+- name: Device emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: Device
+    emit_key: "{{ _host_name }}"
+    emit_attrs:
+      name: "{{ _host_name }}"
+      fqdn: "{{ _host_fqdn }}"
+      tenant: "{{ _host_tenant }}"
+      site: "{{ _host_site }}"
+      role: "{{ _host_role }}"
+      device_type: "{{ _host_device_type }}"
+      manufacturer: "{{ _host_manufacturer }}"
+      status: "{{ _host_status }}"
+  when:
+    - _host_name | length > 0
+    - _host_fqdn | length > 0

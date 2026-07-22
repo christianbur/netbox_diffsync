@@ -1,0 +1,26 @@
+---
+- name: Interface-Felder normalisieren
+  ansible.builtin.set_fact:
+    _if_fqdn: "{{ (interface_row.fqdn | default('') | string | trim) }}"
+    _if_name: "{{ (interface_row.interface | default(default_interface_name) | string | trim) or default_interface_name }}"
+
+- name: Interface-Host laden
+  ansible.builtin.set_fact:
+    _if_host: "{{ host_by_fqdn.get(_if_fqdn) }}"
+
+- name: Interface in Mapping speichern
+  ansible.builtin.set_fact:
+    interface_map: "{{ interface_map | combine({_if_fqdn ~ '::' ~ _if_name: {'device': _if_host.name, 'name': _if_name, 'type': default_interface_type, 'enabled': default_interface_enabled}}) }}"
+  when: _if_host is mapping
+
+- name: Interface emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: Interface
+    emit_key: "{{ _if_host.name ~ '::' ~ _if_name }}"
+    emit_attrs:
+      device: "{{ _if_host.name }}"
+      name: "{{ _if_name }}"
+      type: "{{ default_interface_type }}"
+      enabled: "{{ default_interface_enabled }}"
+  when: _if_host is mapping

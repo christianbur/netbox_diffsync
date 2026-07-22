@@ -1,0 +1,4 @@
+---
+sync_engine_dry_run: false
+sync_engine_global_config: "configs/config.yml"
+sync_engine_sources: []

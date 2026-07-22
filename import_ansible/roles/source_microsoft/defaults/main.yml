@@ -1,0 +1,28 @@
+enabled: false
+tag: microsoft-01
+source_name: Microsoft Service Tags Prefix Source
+runtime: ansible
+type: json
+provides:
+  - Prefix
+fields_by_kind:
+  Prefix:
+    - prefix
+    - description
+    - status
+required_by_kind:
+  Prefix:
+    - prefix
+ignore_unmatched_destination: true
+options:
+  file: files/ServiceTags_Public_20260706.json
+  kind: Prefix
+  default_status: active
+  description_prefix: "Microsoft ServiceTag"
+  include_tag_patterns: []
+  exclude_tag_patterns: []
+  include_regions: []
+  exclude_regions: []
+  include_clouds: []
+  exclude_clouds: []
+  max_prefixes: 0

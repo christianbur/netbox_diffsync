@@ -1,0 +1,41 @@
+runtime_dir: /tmp/netbox_sync_runtime
+
+ansible:
+  python_interpreter: "ansible_playbook_python"
+
+workdir:
+  root: /tmp/netbox_sync
+  runtime_dir: runtime
+  run_dir: runs
+  logs_dir: logs
+  generated_models_dir: core/netbox/model
+  generated_adapters_dir: core/netbox/adapter
+
+logging:
+  level: INFO
+
+parallel:
+  workers: 4
+
+netbox:
+  url: "https://netbox-dev.anwx.de"
+  token: "${NETBOX_TOKEN}"
+  validate_certs: false
+  threading: true
+  max_workers: 4
+  strict_filters: true
+  bulk_create: true
+  bulk_create_kinds:
+    - Prefix
+    - Tenant
+    - Site
+    - Role
+    - Manufacturer
+
+sync:
+  create: true
+  update: true
+  delete: false
+
+lifecycle:
+  delete_mode: tombstone_only

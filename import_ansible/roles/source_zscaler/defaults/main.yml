@@ -1,0 +1,21 @@
+enabled: true
+tag: zscaler-01
+source_name: Zscaler Hub Prefix Source
+runtime: ansible
+type: json
+provides:
+  - Prefix
+fields_by_kind:
+  Prefix:
+    - prefix
+    - description
+    - status
+required_by_kind:
+  Prefix:
+    - prefix
+ignore_unmatched_destination: true
+options:
+  file: files/zscalerhubrange.json
+  kind: Prefix
+  default_status: active
+  description_prefix: "Zscaler Hub"

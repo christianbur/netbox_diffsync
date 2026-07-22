@@ -1,0 +1,29 @@
+- name: Microsoft-Quelldatei laden
+  ansible.builtin.slurp:
+    src: >-
+      {{
+        source_options.file
+        if (source_options.file | default('') | string).startswith('/')
+        else (source_dir ~ '/' ~ (source_options.file | default('files/ServiceTags.json')))
+      }}
+  register: ms_blob
+
+- name: Microsoft-JSON parsen
+  block:
+    - name: Rohtext normalisieren
+      ansible.builtin.set_fact:
+        _ms_text: "{{ ms_blob.content | b64decode }}"
+
+    - name: JSON direkt laden
+      ansible.builtin.set_fact:
+        _ms_payload: "{{ _ms_text | from_json }}"
+  rescue:
+    - name: Fuehrungszeichen vor JSON abschneiden
+      ansible.builtin.set_fact:
+        _ms_payload: "{{ (_ms_text | regex_replace('^[^\\[{]*', '')) | from_json }}"
+
+- name: Raw JSON schreiben
+  ansible.builtin.copy:
+    dest: "{{ raw_file }}"
+    content: "{{ _ms_payload | to_nice_json }}"
+  changed_when: false

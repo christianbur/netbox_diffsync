@@ -1,0 +1,152 @@
+---
+- name: Sync Quellen anzeigen
+  ansible.builtin.debug:
+    msg:
+      - "engine_mode=diffsync"
+      - "sync_engine_dry_run={{ sync_engine_dry_run | default(true) | bool }}"
+      - "ansible_python_interpreter={{ ansible_python_interpreter }}"
+      - "sync_engine_global_config={{ sync_engine_effective_global_config | default(sync_engine_global_config | default('configs/config.yml')) }}"
+
+- name: Sync Laufstart Zeitstempel erfassen
+  ansible.builtin.set_fact:
+    sync_engine_started_at: "{{ lookup('ansible.builtin.pipe', 'date -Iseconds') }}"
+
+- name: Sync Laufstart anzeigen
+  ansible.builtin.debug:
+    msg:
+      - "sync_engine_started_at={{ sync_engine_started_at }}"
+
+- name: Python Preflight pruefen
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_python_interpreter }}"
+      - -c
+      - |
+        import importlib.util
+        import json
+        import sys
+        print(json.dumps({
+          "python": sys.executable,
+          "pynetbox": importlib.util.find_spec("pynetbox") is not None,
+          "diffsync": importlib.util.find_spec("diffsync") is not None,
+          "yaml": importlib.util.find_spec("yaml") is not None,
+        }))
+  register: sync_engine_python_preflight
+  changed_when: false
+
+- name: Python Preflight anzeigen
+  ansible.builtin.debug:
+    msg:
+      - "python_preflight={{ sync_engine_python_preflight.stdout | from_json }}"
+
+- name: Live-Run ohne pynetbox verhindern
+  ansible.builtin.fail:
+    msg: >-
+      Live run blocked: pynetbox is not installed in ansible_python_interpreter={{ ansible_python_interpreter }}.
+      Start the playbook from a Python environment that contains pynetbox.
+  when:
+    - not (sync_engine_dry_run | default(true) | bool)
+    - not ((sync_engine_python_preflight.stdout | from_json).pynetbox | bool)
+
+- name: Sync Ergebnisdatei definieren
+  ansible.builtin.set_fact:
+    sync_engine_result_file: "/tmp/netbox_sync_result_{{ lookup('ansible.builtin.pipe', 'date +%s') }}.json"
+
+- name: DiffSync Engine Log-Hinweis anzeigen
+  ansible.builtin.debug:
+    msg:
+      - "Live-Log: tail -n 80 -f /tmp/netbox_sync/runs/*/logs/engine.log"
+      - "Ergebnisdatei: {{ sync_engine_result_file }}"
+
+- name: DiffSync Engine ausfuehren
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_python_interpreter }}"
+      - "{{ sync_engine_project_root | default(playbook_dir ~ '/../..') }}/tools/run_sync_engine.py"
+      - --project-root
+      - "{{ sync_engine_project_root | default(playbook_dir ~ '/../..') }}"
+      - --global-config
+      - "{{ sync_engine_effective_global_config | default(sync_engine_global_config | default('configs/config.yml')) }}"
+      - --dry-run
+      - "{{ (sync_engine_dry_run | default(true) | bool) | ternary('true', 'false') }}"
+      - --sources-json
+      - "{{ sync_engine_sources | default([]) | to_json }}"
+      - --result-file
+      - "{{ sync_engine_result_file }}"
+  register: sync_engine_run_result
+
+- name: DiffSync Engine Logtail anzeigen
+  ansible.builtin.shell: |
+    latest="$(ls -1dt /tmp/netbox_sync/runs/* 2>/dev/null | head -n1)"
+    if [[ -n "$latest" && -f "$latest/logs/engine.log" ]]; then
+      echo "engine_log=$latest/logs/engine.log"
+      echo "--- engine.log (last 40) ---"
+      tail -n 40 "$latest/logs/engine.log"
+    else
+      echo "engine_log=not_found"
+    fi
+  args:
+    executable: /bin/bash
+  register: sync_engine_log_tail
+  changed_when: false
+  failed_when: false
+
+- name: DiffSync Engine Ergebnisdatei anzeigen
+  ansible.builtin.debug:
+    msg:
+      - "sync_engine_result_file={{ sync_engine_result_file }}"
+
+- name: DiffSync Engine Logtail ausgeben
+  ansible.builtin.debug:
+    msg: "{{ sync_engine_log_tail.stdout | default('') }}"
+
+- name: DiffSync Engine Ergebnisdatei laden
+  ansible.builtin.set_fact:
+    sync_engine_result_payload: "{{ lookup('ansible.builtin.file', sync_engine_result_file) | from_json }}"
+
+- name: DiffSync Engine Laufstatus absichern
+  ansible.builtin.fail:
+    msg: "DiffSync Engine CLI run failed: {{ sync_engine_result_payload.error | default('unknown error') }}"
+  when: not (sync_engine_result_payload.ok | default(false) | bool)
+
+- name: DiffSync Engine Ergebnis uebernehmen
+  ansible.builtin.set_fact:
+    sync_engine_result: "{{ sync_engine_result_payload.result }}"
+
+- name: Sync Laufende Zeitstempel erfassen
+  ansible.builtin.set_fact:
+    sync_engine_finished_at: "{{ lookup('ansible.builtin.pipe', 'date -Iseconds') }}"
+
+- name: DiffSync Engine Kurzfassung anzeigen
+  ansible.builtin.debug:
+    msg:
+      - "sync_engine_finished_at={{ sync_engine_finished_at }}"
+      - "dry_run={{ sync_engine_result.dry_run | default('n/a') }}"
+      - "failed={{ sync_engine_result.failed | default('n/a') }}"
+      - "destination_source={{ sync_engine_result.destination_source | default('n/a') }}"
+      - "repository_count={{ sync_engine_result.repository_count | default('n/a') }}"
+      - "commit_queue_total={{ sync_engine_result.commit_queue_total | default('n/a') }}"
+      - "commit_apply_attempted={{ sync_engine_result.commit_apply_attempted | default('n/a') }}"
+      - "commit_apply_applied={{ sync_engine_result.commit_apply_applied | default('n/a') }}"
+      - "commit_apply_summary={{ sync_engine_result.commit_apply_summary | default({}) }}"
+
+- name: DiffSync Engine Source Reports anzeigen
+  ansible.builtin.debug:
+    msg: "{{ item.source }} tag={{ item.tag }} records_parsed={{ item.records_parsed | default('n/a') }} records_in={{ item.records_in | default('n/a') }}"
+  loop: "{{ sync_engine_result.source_reports | default([]) }}"
+
+- name: DiffSync Engine Hinweise anzeigen
+  ansible.builtin.debug:
+    msg:
+      - "destination_notes={{ sync_engine_result.destination_notes | default([]) }}"
+      - "diff_plan_notes={{ sync_engine_result.diff_plan_notes | default([]) }}"
+      - "commit_apply_notes={{ sync_engine_result.commit_apply_notes | default([]) }}"
+
+- name: DiffSync Engine Fehlerdetails anzeigen
+  ansible.builtin.debug:
+    var: sync_engine_result
+  when: sync_engine_result.failed | default(false)
+
+- name: DiffSync Engine Ergebnis anzeigen
+  ansible.builtin.debug:
+    var: sync_engine_result

@@ -1,0 +1,59 @@
+---
+- name: IP-Binding-Felder normalisieren
+  ansible.builtin.set_fact:
+    _ip_fqdn: "{{ (ip_row.fqdn | default('') | string | trim) }}"
+    _ip_if_name: "{{ (ip_row.interface | default(default_interface_name) | string | trim) or default_interface_name }}"
+    _ip_raw: "{{ (ip_row.ip | default('') | string | trim) }}"
+
+- name: IP-Host laden
+  ansible.builtin.set_fact:
+    _ip_host: "{{ host_by_fqdn.get(_ip_fqdn) }}"
+    _ip_norm: "{{ _ip_raw if '/' in _ip_raw else (_ip_raw ~ ('/128' if ':' in _ip_raw else '/32')) if (_ip_raw | length > 0) else '' }}"
+
+- name: Interface fuer Binding aufbauen
+  ansible.builtin.set_fact:
+    _ip_iface: "{{ interface_map.get(_ip_fqdn ~ '::' ~ _ip_if_name) }}"
+
+- name: Fehlende Interface in Mapping speichern
+  ansible.builtin.set_fact:
+    interface_map: "{{ interface_map | combine({_ip_fqdn ~ '::' ~ _ip_if_name: {'device': _ip_host.name, 'name': _ip_if_name, 'type': default_interface_type, 'enabled': default_interface_enabled}}) }}"
+    _ip_iface:
+      device: "{{ _ip_host.name }}"
+      name: "{{ _ip_if_name }}"
+      type: "{{ default_interface_type }}"
+      enabled: "{{ default_interface_enabled }}"
+  when:
+    - _ip_host is mapping
+    - _ip_norm | length > 0
+    - _ip_iface is not mapping
+
+- name: Interface aus IP-Binding emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: Interface
+    emit_key: "{{ _ip_host.name ~ '::' ~ _ip_if_name }}"
+    emit_attrs:
+      device: "{{ _ip_host.name }}"
+      name: "{{ _ip_if_name }}"
+      type: "{{ default_interface_type }}"
+      enabled: "{{ default_interface_enabled }}"
+  when:
+    - _ip_host is mapping
+    - _ip_norm | length > 0
+
+- name: IPAddress emitten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/emit_record.yml"
+  vars:
+    emit_kind: IPAddress
+    emit_key: "{{ _ip_norm }}"
+    emit_attrs:
+      address: "{{ _ip_norm }}"
+      dns_name: "{{ _ip_host.fqdn }}"
+      tenant: "{{ _ip_host.tenant }}"
+      interface:
+        device: "{{ _ip_iface.device }}"
+        name: "{{ _ip_iface.name }}"
+  when:
+    - _ip_host is mapping
+    - _ip_norm | length > 0
+    - _ip_iface is mapping

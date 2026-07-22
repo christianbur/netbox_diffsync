@@ -1,0 +1,3 @@
+fqdn,interface
+router01.example.local,ge-0/0/0
+server01.example.local,eth0

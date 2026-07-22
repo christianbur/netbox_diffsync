@@ -1,0 +1,31 @@
+---
+- name: ServiceTag-Werte normalisieren
+  ansible.builtin.set_fact:
+    _tag_name: "{{ (value_row.name | default('unknown') | string | trim) or 'unknown' }}"
+    _props: "{{ value_row.properties if (value_row.properties is mapping) else {} }}"
+
+- name: ServiceTag-Namen lowercase ableiten
+  ansible.builtin.set_fact:
+    _tag_name_l: "{{ _tag_name | lower }}"
+
+- name: Region/Cloud vorbereiten
+  ansible.builtin.set_fact:
+    _region_l: "{{ (_props.region | default('') | string | trim | lower) }}"
+    _cloud_l: "{{ ((_props.cloud | default(_cloud_default) | string | trim) | lower) }}"
+    _prefixes: "{{ _props.addressPrefixes if (_props.addressPrefixes is iterable and _props.addressPrefixes is not string) else [] }}"
+    _include_match: "{{ (_include_tag_patterns | length == 0) or ((_include_tag_patterns | select('in', _tag_name_l) | list | length) > 0) }}"
+    _exclude_match: "{{ (_exclude_tag_patterns | select('in', _tag_name_l) | list | length) > 0 }}"
+    _region_allowed: "{{ (_include_regions | length == 0 or _region_l in _include_regions) and (_exclude_regions | length == 0 or _region_l not in _exclude_regions) }}"
+    _cloud_allowed: "{{ (_include_clouds | length == 0 or _cloud_l in _include_clouds) and (_exclude_clouds | length == 0 or _cloud_l not in _exclude_clouds) }}"
+
+- name: Prefix-Liste fuer gueltigen ServiceTag verarbeiten
+  ansible.builtin.include_tasks: "{{ source_dir }}/tasks/process_service_tag_prefix.yml"
+  loop: "{{ _prefixes }}"
+  loop_control:
+    loop_var: prefix_row
+  when:
+    - _include_match | bool
+    - not (_exclude_match | bool)
+    - _region_allowed | bool
+    - _cloud_allowed | bool
+    - _max_prefixes <= 0 or (records | length) < _max_prefixes
